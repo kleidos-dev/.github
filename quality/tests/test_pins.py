@@ -13,6 +13,7 @@ from email.message import Message
 from pathlib import Path
 
 import kit_fixtures as fx
+import yaml
 from kit_fixtures import check_quality as cq
 from kit_fixtures import latest_releases as lr
 from kit_fixtures import sync
@@ -411,6 +412,27 @@ class KitKnowsItsOwnPinsTest(unittest.TestCase):
         text = (fx.CENTRAL / ".pre-commit-config.yaml").read_text(encoding="utf-8")
         pairs = re.findall(r"- repo: (https://\S+)\n\s+rev: [0-9a-f]{40}  # frozen: (v\S+)", text)
         self.assertEqual({url.lower(): tag for url, tag in pairs}, cq.LATEST_HOOKS)
+
+    @staticmethod
+    def hook_deps_off_the_pins(config: str, pins: str) -> list[str]:
+        """The hooks' additional_dependencies that requirements-tools.in does not pin."""
+        pinned = {line.strip() for line in pins.splitlines()}
+        return [
+            dep
+            for repo in yaml.safe_load(config)["repos"]
+            for hook in repo["hooks"]
+            for dep in hook.get("additional_dependencies", [])
+            if dep not in pinned
+        ]
+
+    def test_hook_dependencies(self) -> None:
+        config = (fx.CENTRAL / ".pre-commit-config.yaml").read_text(encoding="utf-8")
+        pins = (fx.QUALITY / "requirements-tools.in").read_text(encoding="utf-8")
+        self.assertIn("pyyaml==", config)
+        self.assertEqual(self.hook_deps_off_the_pins(config, pins), [])
+        # The planted defect: a hook that installs another PyYAML than the kit's.
+        planted = config.replace('"pyyaml==', '"pyyaml==0.0.0+', 1)
+        self.assertEqual(len(self.hook_deps_off_the_pins(planted, pins)), 1)
 
 
 class LatestReleasesTest(unittest.TestCase):

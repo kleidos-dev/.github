@@ -7,6 +7,14 @@ SPDX-License-Identifier: MIT
 
 One entry per release; each says what can turn a green repository red. The rules, and how a repository takes a release, are in [`docs/quality.md`](../docs/quality.md).
 
+## 3.5.0 (2026-11-29)
+
+Order of the owner of 2026-11-28: every dependency, action and tool of the organization at its latest stable release, starting with the kit. MINOR, by [`docs/quality.md`, "Versions"](../docs/quality.md#versions): a tools bump that finds nothing new in the impact preview, which counts in the `main` of boards, brand, cla, agents, meter, qa and videos what 3.4.0 counts (0 problems each). It moves `v3` within the week of the last release as the second exception of ["How often `v3` moves"](../docs/quality.md#how-often-v3-moves): the owner's order holds everywhere from that date.
+
+- The hashed tools lock ([`requirements-tools.txt`](requirements-tools.txt)), compiled anew with uv 0.13.10, moves six transitive packages to their latest patch releases: filelock 4.3.0 to 4.3.2, packaging 26.3 to 26.4, platformdirs 4.14.8 to 4.14.9, python-discovery 1.9.6 to 1.9.8, tomlkit 0.15.2 to 0.15.3, virtualenv 21.15.12 to 21.15.14. The direct pins of [`requirements-tools.in`](requirements-tools.in), the actions, the hook revisions, the binaries of [`tools.lock`](tools.lock), Python 3.15 and the KiCad image were already the latest, and stay.
+- This repository's CI measures its tests with coverage 7.17.5 (was 7.17.4).
+- A kit test holds every `additional_dependencies` pin of the hook list (the `kleidos-quality` hook's PyYAML) equal to a pin of `requirements-tools.in`, so the one pin Dependabot does not move cannot fall behind the kit's unseen.
+
 ## 3.4.0 (2026-11-26)
 
 Decision of the owner of 2026-11-25: a commit that says it is the owner's has the owner's address and the owner's key, and nobody else is asked for them. MINOR, by [`docs/quality.md`, "Versions"](../docs/quality.md#versions): no `main` as it stands turns red, since only commits a change adds from the rule's start are judged, and the impact preview finds in the `main` of boards, brand, cla, agents, videos, qa and meter what 3.3.0 finds. What turns red, on purpose, is the next commit of the owner's that a merge button makes, or that has another address or key, and one of somebody's that says it is the owner's. It moves `v3` within the week of the last release as the second exception of ["How often `v3` moves"](../docs/quality.md#how-often-v3-moves).
