@@ -139,7 +139,26 @@ class PreviewTest(unittest.TestCase):
             ):
                 self.assertTrue(kp.clone("o/r", self.tmp / "x"))
             self.assertEqual(run.call_args.args[0][-2], source)
+            self.assertEqual(run.call_args.kwargs["timeout"], kp.CLONE_TIMEOUT)
+            self.assertEqual(run.call_args.kwargs["env"]["GIT_SSH_COMMAND"], kp.SSH_COMMAND)
+            self.assertEqual(run.call_args.kwargs["env"]["GIT_TERMINAL_PROMPT"], "0")
         self.assertFalse(kp.clone(str(self.tmp), self.tmp / "y"))
+
+    def test_a_clone_that_hangs_is_not_reachable(self) -> None:
+        """ssh never asks and gives up a dead connection, and the clone has a bound."""
+        for option in ("BatchMode=yes", "ConnectTimeout=", "ServerAliveInterval="):
+            self.assertIn(option, kp.SSH_COMMAND)
+        stalled = subprocess.TimeoutExpired(["git", "clone"], kp.CLONE_TIMEOUT)
+        with mock.patch.object(subprocess, "run", side_effect=stalled):
+            self.assertFalse(kp.clone("o/r", self.tmp / "x"))
+        with (
+            mock.patch.dict("os.environ", {"GIT_SSH_COMMAND": "ssh -o mine"}, clear=True),
+            mock.patch.object(
+                subprocess, "run", return_value=subprocess.CompletedProcess([], 0)
+            ) as run,
+        ):
+            self.assertTrue(kp.clone("o/r", self.tmp / "z"))
+        self.assertEqual(run.call_args.kwargs["env"]["GIT_SSH_COMMAND"], "ssh -o mine")
 
 
 class RefreshTest(unittest.TestCase):

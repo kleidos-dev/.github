@@ -51,16 +51,33 @@ class Found:
     run: Counter[str]  # problems of the run form, by check
 
 
+# A clone that stalls would hold the whole preview: git asks for nothing, ssh
+# asks for nothing, gives up a connection it cannot open in 20 s and one that
+# answers nothing for a minute, and each clone ends at CLONE_TIMEOUT seconds
+# as not reachable. A GIT_SSH_COMMAND of the caller's is kept.
+CLONE_TIMEOUT = 900
+SSH_COMMAND = (
+    "ssh -o BatchMode=yes -o ConnectTimeout=20 -o ServerAliveInterval=15 -o ServerAliveCountMax=4"
+)
+
+
 def clone(target: str, dest: Path) -> bool:
     """A whole clone of a checkout or a slug (the years of the headers need the history)."""
     local = Path(target)
     ssh = not os.environ.get("GITHUB_ACTIONS")
     remote = f"git@github.com:{target}.git" if ssh else f"https://github.com/{target}.git"
     source = f"file://{local.resolve()}" if local.is_dir() else remote
-    env = {**os.environ, "GIT_TERMINAL_PROMPT": "0"}
-    done = subprocess.run(
-        ["git", "clone", "-q", source, str(dest)], capture_output=True, check=False, env=env
-    )
+    env = {"GIT_SSH_COMMAND": SSH_COMMAND, **os.environ, "GIT_TERMINAL_PROMPT": "0"}
+    try:
+        done = subprocess.run(
+            ["git", "clone", "-q", source, str(dest)],
+            capture_output=True,
+            check=False,
+            env=env,
+            timeout=CLONE_TIMEOUT,
+        )
+    except subprocess.TimeoutExpired:
+        return False
     return done.returncode == 0
 
 

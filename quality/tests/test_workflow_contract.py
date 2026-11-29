@@ -219,15 +219,16 @@ class VerdictTest(ScriptCase):
                 "reusable-secrets.yml",
                 "History, default rules",
                 "gitleaks",
-                {},
-                f"gitleaks git . --config .gitleaks.toml {gitleaks}",
+                {"LOG_OPTS": "--full-history HEAD"},
+                f"gitleaks git . --log-opts=--full-history HEAD --config .gitleaks.toml {gitleaks}",
             ),
             (
                 "reusable-secrets.yml",
                 "History, MAC rules",
                 "gitleaks",
-                {},
-                f"gitleaks git . --config .gitleaks-mac.toml {gitleaks}",
+                {"LOG_OPTS": "--full-history HEAD"},
+                f"gitleaks git . --log-opts=--full-history HEAD --config .gitleaks-mac.toml"
+                f" {gitleaks}",
             ),
             (
                 "reusable-secrets.yml",
@@ -249,6 +250,13 @@ class VerdictTest(ScriptCase):
                 "python",
                 {},
                 "python /kit/quality/check_quality.py --plant-mac",
+            ),
+            (
+                "reusable-secrets.yml",
+                "The history scans read the commit under test whole, and every ref on the schedule",
+                "python",
+                {},
+                "python /kit/quality/check_quality.py --plant-history",
             ),
             (
                 "reusable-eslint.yml",
@@ -352,6 +360,46 @@ class OsvTest(ScriptCase):
                 self.assertIn("the table", ran.summary)
                 call = "osv-scanner scan source --recursive --format markdown ."
                 self.assertEqual(ran.calls, [call])
+
+
+class HistoryScopeTest(ScriptCase):
+    """What the history scans read: the commit under test, and every ref on the schedule."""
+
+    TITLE = "The history the scans read"
+
+    def test_each_event_reads_what_it_judges(self) -> None:
+        for event, opts in (
+            ("pull_request", "--full-history HEAD"),
+            ("push", "--full-history HEAD"),
+            ("workflow_dispatch", "--full-history HEAD"),
+            ("schedule", "--full-history --all"),
+            ("", "--full-history HEAD"),
+        ):
+            with self.subTest(event=event):
+                ran = self.run_step(
+                    "reusable-secrets.yml", self.TITLE, EVENT=event, KIT=str(fx.CENTRAL)
+                )
+                self.assertEqual(ran.status, 0, ran.said)
+                self.assertEqual(ran.output, f"log-opts={opts}\n")
+                self.assertIn(f"git log {opts}", ran.summary)
+
+    def test_a_kit_that_cannot_say_fails_the_job(self) -> None:
+        self.fake("python", 2)
+        ran = self.run_step("reusable-secrets.yml", self.TITLE, EVENT="push")
+        self.assertEqual(ran.status, 2)
+        self.assertEqual(ran.output, "")
+
+    def test_both_history_scans_read_the_named_history(self) -> None:
+        scans = [
+            step["name"]
+            for step in workflow("reusable-secrets.yml")["jobs"]["gitleaks"]["steps"]
+            if str(step.get("run", "")).startswith("gitleaks git ")
+        ]
+        self.assertEqual(scans, ["History, default rules", "History, MAC rules"])
+        for title in scans:
+            step = self.step("reusable-secrets.yml", title)
+            self.assertEqual(step["env"], {"LOG_OPTS": "${{ steps.history.outputs.log-opts }}"})
+            self.assertIn('--log-opts="${LOG_OPTS}"', step["run"])
 
 
 class TypeScriptTest(ScriptCase):

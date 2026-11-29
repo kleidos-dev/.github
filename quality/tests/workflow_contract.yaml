@@ -1136,7 +1136,7 @@ reusable-secrets.yml:
       timeout-minutes: 15
       permissions:
         contents: read
-      why: a read token, the whole history
+      why: a read token, the whole history and every branch, which the schedule reads
       steps:
       - why: the code under check; no credential is left for the steps after it
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -1177,12 +1177,27 @@ reusable-secrets.yml:
           python3 "${KIT}/quality/fetch_tool.py" gitleaks "${RUNNER_TEMP}/bin"
           echo "${RUNNER_TEMP}/bin" >> "${GITHUB_PATH}"
           python -I -m pip install --require-hashes -r "${KIT}/quality/requirements-tools.txt"
-      - why: the whole history, every default rule, inline allow comments ignored, a finding fails the job
+      - why: a pull request or a push reads the whole history of the commit under test and no other branch, whose finding fails its own run; the schedule reads every ref, so what no run judges is still found; the kit's check_quality.py says which, and the summary says what was read
+        name: The history the scans read
+        id: history
+        env:
+          EVENT: ${{ github.event_name }}
+          KIT: ${{ steps.kit.outputs.dir }}
+        run: |
+          set -euo pipefail
+          opts="$(python "${KIT}/quality/check_quality.py" --history-scope "${EVENT}")"
+          echo "log-opts=${opts}" >> "${GITHUB_OUTPUT}"
+          echo "history scanned on ${EVENT}: git log ${opts}" | tee -a "${GITHUB_STEP_SUMMARY}"
+      - why: the history the step above names, every default rule, inline allow comments ignored, a finding fails the job
         name: History, default rules
-        run: gitleaks git . --config .gitleaks.toml --no-banner --redact --ignore-gitleaks-allow --verbose
-      - why: the whole history again, with the MAC rules that extend nothing
+        env:
+          LOG_OPTS: ${{ steps.history.outputs.log-opts }}
+        run: gitleaks git . --log-opts="${LOG_OPTS}" --config .gitleaks.toml --no-banner --redact --ignore-gitleaks-allow --verbose
+      - why: the same history again, with the MAC rules that extend nothing
         name: History, MAC rules
-        run: gitleaks git . --config .gitleaks-mac.toml --no-banner --redact --ignore-gitleaks-allow --verbose
+        env:
+          LOG_OPTS: ${{ steps.history.outputs.log-opts }}
+        run: gitleaks git . --log-opts="${LOG_OPTS}" --config .gitleaks-mac.toml --no-banner --redact --ignore-gitleaks-allow --verbose
       - why: 'the tree too: what a history scan''s path rules may skip'
         name: Tree, default rules
         run: gitleaks dir . --config .gitleaks.toml --no-banner --redact --ignore-gitleaks-allow --verbose
@@ -1194,6 +1209,11 @@ reusable-secrets.yml:
         env:
           KIT: ${{ steps.kit.outputs.dir }}
         run: python "${KIT}/quality/check_quality.py" --plant-mac
+      - why: proves, on a secret planted off and on the history under test, that this gitleaks with those options reads the commit's whole history and nothing else, and every ref on the schedule; its failure fails the job
+        name: The history scans read the commit under test whole, and every ref on the schedule
+        env:
+          KIT: ${{ steps.kit.outputs.dir }}
+        run: python "${KIT}/quality/check_quality.py" --plant-history
 reusable-sonarcloud.yml:
   name: SonarCloud
   'on':

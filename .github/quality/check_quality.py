@@ -39,6 +39,8 @@ from that file, and checks, from the repository's root:
 Usage:
     check_quality.py [--repo DIR] [--kit DIR | --kit-git DIR] [--summary FILE] [--json FILE]
     check_quality.py --plant-mac [--repo DIR]     the MAC rules fire on real shapes (needs gitleaks)
+    check_quality.py --plant-history [--repo DIR] the history scans read what they say (gitleaks)
+    check_quality.py --history-scope EVENT        the --log-opts of gitleaks git on that event's run
 
 Without --kit the copies are checked against SOURCE.json only (offline, the
 pre-commit hook); the CI passes the kit's own checkout as --kit, so an edited
@@ -3430,6 +3432,139 @@ def plant_mac(repo: Repo) -> list[str]:
 
 
 # --------------------------------------------------------------------------
+# What the history scans read, and its plant test
+
+# gitleaks git with no --log-opts reads `git log --all`: every ref the
+# checkout fetched. A run that judges one commit reads that commit's own
+# history (both parents of a pull request's merge commit), so a finding on
+# another branch fails that branch's run and nobody else's; the weekly
+# schedule reads every ref, so what no run judges is still found.
+TESTED_HISTORY = "--full-history HEAD"
+HISTORY_SCOPES = {"schedule": "--full-history --all"}
+
+
+def history_log_opts(event: str) -> str:
+    """The --log-opts of gitleaks git on a run that this event started."""
+    return HISTORY_SCOPES.get(event, TESTED_HISTORY)
+
+
+def _plant_git(root: Path, *args: str) -> None:
+    """A git command in the planted repository, with no setting of the machine's."""
+    subprocess.run(
+        [
+            "git",
+            "-c",
+            "user.name=plant",
+            "-c",
+            "user.email=plant@example.invalid",
+            "-c",
+            "commit.gpgsign=false",
+            "-c",
+            "core.hooksPath=/dev/null",
+            "-C",
+            str(root),
+            *args,
+        ],
+        capture_output=True,
+        check=True,
+    )
+
+
+def _plant_file(root: Path, name: str, text: str) -> None:
+    """A file of the planted repository, which is in a temporary folder."""
+    (root / name).write_text(text, encoding="utf-8")
+
+
+def _planted_history(root: Path, shape: str) -> None:
+    """A repository whose main is clean and whose other refs hold a secret.
+
+    `side` adds it, `gone` adds it and removes it again, and `merged` is a
+    pull request's merge commit of main and `side`.
+    """
+    root.mkdir()
+    _plant_git(root, "init", "-q", "-b", "main")
+    _plant_file(root, "readme.txt", "clean\n")
+    _plant_git(root, "add", "-A")
+    _plant_git(root, "commit", "-q", "-m", "Clean")
+    _plant_git(root, "checkout", "-q", "-b", "side")
+    _plant_file(root, "side.txt", f'plant = "{shape}"\n')
+    _plant_git(root, "add", "-A")
+    _plant_git(root, "commit", "-q", "-m", "Add a secret on a side branch")
+    _plant_git(root, "checkout", "-q", "-b", "gone", "main")
+    _plant_file(root, "gone.txt", f'plant = "{shape}"\n')
+    _plant_git(root, "add", "-A")
+    _plant_git(root, "commit", "-q", "-m", "Add a secret")
+    _plant_git(root, "rm", "-q", "gone.txt")
+    _plant_git(root, "commit", "-q", "-m", "Remove the secret")
+    _plant_git(root, "checkout", "-q", "-b", "merged", "main")
+    _plant_git(root, "merge", "-q", "--no-ff", "--no-edit", "side")
+    _plant_git(root, "checkout", "-q", "main")
+
+
+def _gitleaks_history(gitleaks: str, root: Path, config: Path, log_opts: str) -> list[Any]:
+    """What gitleaks git finds in a repository with these --log-opts."""
+    out = root.parent / "history.json"
+    subprocess.run(
+        [
+            gitleaks,
+            "git",
+            str(root),
+            f"--log-opts={log_opts}",
+            "--config",
+            str(config),
+            "--no-banner",
+            "--redact",
+            "--ignore-gitleaks-allow",
+            "--exit-code",
+            "0",
+            "--report-format",
+            "json",
+            "--report-path",
+            str(out),
+        ],
+        capture_output=True,
+        check=True,
+    )
+    found: list[Any] = json.loads(out.read_text(encoding="utf-8") or "[]")
+    return found
+
+
+def plant_history(repo: Repo) -> list[str]:
+    """Plant a secret off and on the history under test; return what went wrong.
+
+    Each case checks the planted repository out at one ref and scans it with
+    the options of one event, as the workflow does.
+    """
+    gitleaks = shutil.which("gitleaks")
+    if gitleaks is None:
+        raise SetupError("gitleaks is not on PATH")
+    config = repo.path(".gitleaks.toml")
+    if not config.is_file():
+        raise SetupError(".gitleaks.toml is missing")
+    # A GitHub token's shape, made here so that no file of the kit holds one.
+    shape = "ghp_" + hashlib.sha256(b"kleidos-dev history plant").hexdigest()[:36]
+    cases = (
+        ("main, a push", "main", "push", False),
+        ("main, a pull request", "main", "pull_request", False),
+        ("main, the schedule", "main", "schedule", True),
+        ("removed from the tip", "gone", "push", True),
+        ("a merge commit", "merged", "pull_request", True),
+    )
+    wrong = []
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp) / "planted"
+        _planted_history(root, shape)
+        for label, ref, event, expected in cases:
+            _plant_git(root, "checkout", "-q", "--detach", ref)
+            found = bool(_gitleaks_history(gitleaks, root, config, history_log_opts(event)))
+            if expected and not found:
+                wrong.append(f"{label}: the planted secret was not found")
+            if found and not expected:
+                wrong.append(f"{label}: a secret of another branch was reported")
+    return wrong
+
+
+# --------------------------------------------------------------------------
 # Running and reporting
 
 
@@ -3642,6 +3777,16 @@ def main(argv: list[str] | None = None) -> int:
         "--plant-mac", action="store_true", help="only prove the MAC rules on planted values"
     )
     ap.add_argument(
+        "--history-scope",
+        metavar="EVENT",
+        help="only print the --log-opts of gitleaks git on a run of this event",
+    )
+    ap.add_argument(
+        "--plant-history",
+        action="store_true",
+        help="only prove what the history scans read, on a planted secret",
+    )
+    ap.add_argument(
         "--lint-skip",
         default="",
         help="the lint caller's skip input: refused if it names a kit hook (needs --kit)",
@@ -3650,7 +3795,20 @@ def main(argv: list[str] | None = None) -> int:
         "files", nargs="*", help=argparse.SUPPRESS
     )  # pre-commit passes names; the check is repository-wide
     args = ap.parse_args(argv)
+    if args.history_scope is not None:
+        print(history_log_opts(args.history_scope))
+        return 0
     try:
+        if args.plant_history:
+            wrong = plant_history(Repo(args.repo))
+            for line in wrong:
+                print(f"plant-history: {line}")
+            print(
+                "plant-history: a run reads its commit's whole history, the schedule every ref"
+                if not wrong
+                else "plant-history: FAILED"
+            )
+            return 1 if wrong else 0
         if args.plant_mac:
             wrong = plant_mac(Repo(args.repo))
             for line in wrong:

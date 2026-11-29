@@ -7,6 +7,14 @@ SPDX-License-Identifier: MIT
 
 One entry per release; each says what can turn a green repository red. The rules, and how a repository takes a release, are in [`docs/quality.md`](../docs/quality.md).
 
+## 3.5.1 (2026-11-29)
+
+The secrets job read every ref the checkout fetched on every run: `gitleaks git .` with no `--log-opts` is `git log --all`, and the checkout fetches every branch, so a finding on any branch turned red the pull requests and the `main` of a repository that never held it. The firmware's own scan did that on 2026-11-27 and was fixed there by reading only the tested commit's history; this is the same fix for every repository that runs the kit. PATCH, by [`docs/quality.md`, "Versions"](../docs/quality.md#versions): a pull request or a push reads less than before and the schedule reads what every run read, so no finding is added anywhere. It moves `v3` within the week of the last release under the order of the owner of 2026-11-28, the second exception of ["How often `v3` moves"](../docs/quality.md#how-often-v3-moves), as 3.5.0 did.
+
+- [`reusable-secrets.yml`](../.github/workflows/reusable-secrets.yml) reads, on a pull request, a push or a run by hand, the whole history of the commit under test (`--log-opts="--full-history HEAD"`: both parents of a pull request's merge commit, and what the tip has since removed), and on the weekly schedule every ref, as before. A new first step asks the kit which ([`check_quality.py --history-scope`](check_quality.py)) and writes it to the job summary; both history scans read it.
+- `check_quality.py --plant-history`, a new last step of the job, plants a secret on another branch, in a commit the tip removed and behind a merge commit, and proves that the gitleaks of the job, with the repository's `.gitleaks.toml` and the options of each event, finds it where the run judges it and nowhere else. Its tests plant the scope of 3.5.0, the tip alone and the tested history on the schedule, and each fails.
+- `tools/ecosystem.py preview` bounds each clone: ssh asks for nothing and gives up a dead connection (`BatchMode`, `ConnectTimeout`, `ServerAlive*`, unless the caller set `GIT_SSH_COMMAND`), and a clone that has not ended after 15 minutes counts as not reachable, so one stalled repository no longer holds the whole preview.
+
 ## 3.5.0 (2026-11-29)
 
 Order of the owner of 2026-11-28: every dependency, action and tool of the organization at its latest stable release, starting with the kit. MINOR, by [`docs/quality.md`, "Versions"](../docs/quality.md#versions): a tools bump that finds nothing new in the impact preview, which counts in the `main` of boards, brand, cla, agents, meter, qa and videos what 3.4.0 counts (0 problems each). It moves `v3` within the week of the last release as the second exception of ["How often `v3` moves"](../docs/quality.md#how-often-v3-moves): the owner's order holds everywhere from that date.

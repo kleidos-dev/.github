@@ -77,7 +77,7 @@ Each run writes `~/kleidos-ecosystem/ecosystem-<date>.md` and raises a notificat
 
 ## Previewing a kit change
 
-`python tools/ecosystem.py preview` clones each public repository (with `--all`, the private ones too, locally), applies the kit of this checkout and counts what it finds: the 2.x copies brought to it and judged as they are, what the drift notice would say, and the run form after the mechanical switch; a repository that has switched is judged as it stands. It changes nothing. The kit's CI runs the public half on every pull request and writes the table to the job summary; it informs, it does not gate.
+`python tools/ecosystem.py preview` clones each public repository (with `--all`, the private ones too, locally), applies the kit of this checkout and counts what it finds: the 2.x copies brought to it and judged as they are, what the drift notice would say, and the run form after the mechanical switch; a repository that has switched is judged as it stands. It changes nothing. A clone that stalls ends as not reachable: ssh asks for nothing and gives up a dead connection (a `GIT_SSH_COMMAND` of the caller's is kept), and each clone stops after 15 minutes. The kit's CI runs the public half on every pull request and writes the table to the job summary; it informs, it does not gate.
 
 ## Refreshing a copy
 

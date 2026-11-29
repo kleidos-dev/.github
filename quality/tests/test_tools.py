@@ -11,12 +11,14 @@ import itertools
 import os
 import re
 import shutil
+import subprocess
 import tarfile
 import tempfile
 import time
 import tomllib
 import unittest
 from pathlib import Path
+from typing import Any
 from unittest import mock
 
 import kit_fixtures as fx
@@ -504,6 +506,130 @@ class MacRulesTest(unittest.TestCase):
         cfg = tomllib.loads((fx.CENTRAL / "quality/gitleaks/mac.toml").read_text(encoding="utf-8"))
         self.assertNotIn("extend", cfg)
         self.assertTrue(cfg.get("rules"))
+
+
+PLANTED = "plant-history: a run reads its commit's whole history, the schedule every ref\n"
+
+
+class HistoryScopeTest(unittest.TestCase):
+    """The history scans read the commit under test whole, and every ref on the schedule."""
+
+    CASES = (
+        "main, a push",
+        "main, a pull request",
+        "main, the schedule",
+        "removed from the tip",
+        "a merge commit",
+    )
+
+    def repo(self, tmp: str) -> Path:
+        root = fx.init(Path(tmp) / "repo")
+        shutil.copy(fx.CENTRAL / "quality/gitleaks/default.example.toml", root / ".gitleaks.toml")
+        return root
+
+    def plant(self, root: Path) -> tuple[int, str]:
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            return cq.main(["--plant-history", "--repo", str(root)]), out.getvalue()
+
+    def test_only_the_schedule_reads_every_ref(self) -> None:
+        for event in ("pull_request", "push", "workflow_dispatch", "merge_group", ""):
+            self.assertEqual(cq.history_log_opts(event), "--full-history HEAD", event)
+        self.assertEqual(cq.history_log_opts("schedule"), "--full-history --all")
+        for event, opts in (("push", "--full-history HEAD"), ("schedule", "--full-history --all")):
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                self.assertEqual(cq.main(["--history-scope", event]), 0)
+            self.assertEqual(out.getvalue(), opts + "\n")
+
+    @unittest.skipIf(shutil.which("gitleaks") is None, "gitleaks is not installed")
+    def test_gitleaks_reads_the_planted_history_as_each_event_says(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = self.repo(tmp)
+            self.assertEqual(cq.plant_history(cq.Repo(root)), [])
+            self.assertEqual(self.plant(root), (0, PLANTED))
+            # The scope of 3.5.0 and before (every ref on every run), the tip
+            # alone, and the commit under test on the schedule too.
+            for scope, failed in (
+                (lambda _event: "", {"main, a push", "main, a pull request"}),
+                (
+                    lambda _event: "--max-count=1 HEAD",
+                    {"main, the schedule", "removed from the tip", "a merge commit"},
+                ),
+                (lambda _event: cq.TESTED_HISTORY, {"main, the schedule"}),
+            ):
+                with mock.patch.object(cq, "history_log_opts", side_effect=scope):
+                    wrong = cq.plant_history(cq.Repo(root))
+                    status, said = self.plant(root)
+                self.assertEqual({line.split(":")[0] for line in wrong}, failed)
+                self.assertEqual(status, 1, said)
+                self.assertIn("plant-history: FAILED", said)
+
+    def test_each_case_is_judged_for_what_it_is(self) -> None:
+        """Git builds the planted repository; what gitleaks reports is given."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = self.repo(tmp)
+            for reported, labels in (
+                ([], {"main, the schedule", "removed from the tip", "a merge commit"}),
+                ([{"RuleID": "github-pat"}], {"main, a push", "main, a pull request"}),
+            ):
+                asked: list[tuple[str, str]] = []
+
+                def gitleaks(
+                    tool: str,
+                    planted: Path,
+                    _config: Path,
+                    opts: str,
+                    said: list[Any] = reported,
+                    asked: list[tuple[str, str]] = asked,
+                ) -> list[Any]:
+                    head = subprocess.run(
+                        ["git", "-C", str(planted), "log", "-1", "--format=%s"],
+                        capture_output=True,
+                        text=True,
+                        check=True,
+                    )
+                    asked.append((head.stdout.strip(), opts))
+                    self.assertEqual(tool, "/gitleaks")
+                    return said
+
+                with (
+                    mock.patch.object(shutil, "which", return_value="/gitleaks"),
+                    mock.patch.object(cq, "_gitleaks_history", side_effect=gitleaks),
+                ):
+                    wrong = cq.plant_history(cq.Repo(root))
+                self.assertEqual({line.split(":")[0] for line in wrong}, labels)
+                self.assertEqual(
+                    asked,
+                    [
+                        ("Clean", "--full-history HEAD"),
+                        ("Clean", "--full-history HEAD"),
+                        ("Clean", "--full-history --all"),
+                        ("Remove the secret", "--full-history HEAD"),
+                        ("Merge branch 'side' into merged", "--full-history HEAD"),
+                    ],
+                )
+
+    def test_what_is_missing_is_a_setup_error(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = fx.init(Path(tmp) / "repo")
+            for which, needle in (
+                (None, "gitleaks is not on PATH"),
+                ("/bin/true", ".gitleaks.toml is missing"),
+            ):
+                with (
+                    mock.patch.object(shutil, "which", return_value=which),
+                    contextlib.redirect_stderr(io.StringIO()) as err,
+                ):
+                    self.assertEqual(cq.main(["--plant-history", "--repo", str(root)]), 2)
+                self.assertIn(needle, err.getvalue())
+
+    def test_the_verdict_of_the_plant_is_the_status(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = fx.init(Path(tmp) / "repo")
+            for wrong, status in (([], 0), (["main, a push: a secret of another branch"], 1)):
+                with mock.patch.object(cq, "plant_history", return_value=wrong):
+                    found, said = self.plant(root)
+                self.assertEqual(found, status)
+                self.assertEqual("FAILED" in said, bool(wrong))
 
 
 if __name__ == "__main__":

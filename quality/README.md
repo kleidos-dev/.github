@@ -10,7 +10,7 @@ The shared rules and analysis-tool configuration of every Kleidos repository. Re
 | Path | What it is |
 | --- | --- |
 | [`policy.py`](policy.py) | Every policy check on one repository: what the `kleidos-kit` hook and the lint and licensing jobs run. |
-| [`check_quality.py`](check_quality.py) | The kit check: conformance of a repository's own configurations, pins, waivers; `--plant-mac` proves the MAC rules. |
+| [`check_quality.py`](check_quality.py) | The kit check: conformance of a repository's own configurations, pins, waivers; `--plant-mac` proves the MAC rules, `--plant-history` what the history scans read, and `--history-scope` names it. |
 | [`run_form.py`](run_form.py) | The kit check of a repository that calls the kit by name: the record, the workflows, the gate, the hooks. |
 | [`spdx_headers.py`](spdx_headers.py) | The licensing header rule and the owner's statement: check, and `--write` to add or repair the lines. |
 | [`supplier_fields.py`](supplier_fields.py) | No e-mail address in the fields that say who a thing comes from: the one list of the files and fields, and the one address a waiver may allow. |

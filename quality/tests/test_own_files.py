@@ -67,7 +67,7 @@ class WriteTest(unittest.TestCase):
             "quality/spdx_headers.py": ["path."],
             # A binary in the folder the caller names, and a plant in a temporary one.
             "quality/fetch_tool.py": ["staged."],
-            "quality/check_quality.py": ["(folder / name)", "args.json."],
+            "quality/check_quality.py": ["(folder / name)", "(root / name)", "args.json."],
             "quality/deny_hooks.py": ["config."],
             "quality/own_files.py": ["path."],
         }
