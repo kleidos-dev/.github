@@ -144,9 +144,10 @@ reviews:
     - path: "profile/**"
       instructions: >-
         profile/README.md is the organization's public landing page on
-        GitHub. Links point at kleidos.dev or at public kleidos-dev
-        repositories only; the firmware's source is private until the first
-        release. Board names are spelled as their makers do (M5StickS3,
+        GitHub. Links point at kleidos.dev and its hosts (api.kleidos.dev),
+        the project's video channels (youtube.com/@kleidos,
+        makertube.net/c/kleidos) or public kleidos-dev repositories only; the
+        firmware's source is private until the first release. Board names are spelled as their makers do (M5StickS3,
         LILYGO T-Deck Plus, ...).
     - path: "profile/assets/assets.json"
       instructions: >-
