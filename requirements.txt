@@ -3,6 +3,6 @@
 #
 # The CI's Python tools, pinned. The media metadata tools themselves use the
 # standard library only; coverage.py measures their tests for SonarCloud.
-coverage==7.17.5
+coverage==7.18.0
 # The stubs mypy reads for PyYAML, which the quality kit's checker imports.
 types-pyyaml==6.0.12.20261122
