@@ -81,6 +81,10 @@ public = false
 
 [[repository]]
 slug = "kleidos-dev/meter"
+public = true
+
+[[repository]]
+slug = "kleidos-dev/flasher"
 public = false
 
 # Waits for the firmware to be public (owner, 2026-11-24).
