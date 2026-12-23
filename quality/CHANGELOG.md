@@ -7,6 +7,14 @@ SPDX-License-Identifier: MIT
 
 One entry per release; each says what can turn a green repository red. The rules, and how a repository takes a release, are in [`docs/quality.md`](../docs/quality.md).
 
+## 3.7.0 (2026-12-23)
+
+mypy 2.5.0, which 3.6.0 held at 2.4.1 until the repositories where it reported errors were fixed: boards#37, meter#24 and videos#21 fix them, each with no ignore. MINOR, by [`docs/quality.md`, "Versions"](../docs/quality.md#versions): a tools bump that finds nothing new. With each repository's own dependencies installed, mypy 2.5.0 reports nothing in boards, brand, cla, agents, meter, qa and videos, as 2.4.1 does; flasher runs no mypy. It moves `v3` on the day of 3.6.0 under the same order of the owner of 2026-12-23 (every dependency at its latest stable release), the second exception of ["How often `v3` moves"](../docs/quality.md#how-often-v3-moves).
+
+- The kit's PyPI tools ([`requirements-tools.in`](requirements-tools.in)): mypy 2.4.1 to 2.5.0, and its below-latest note goes. The hashed lock ([`requirements-tools.txt`](requirements-tools.txt)), compiled anew with uv 0.14.0, also moves python-discovery 1.9.15 to 1.9.16.
+- What 2.5.0 changes for a repository: when an argument is `Any`, mypy no longer takes the first overload that matches, so numpy arithmetic on an `np.ndarray` of unknown dtype is now `Any` where 2.4.1 read it as `float64`. A function that returns such an expression under `warn_return_any` (part of the strict block) fails with `no-any-return`. The fixes in the three repositories give the array its dtype, or name the result with the declared type before returning it.
+- The kit's own tests: `test_fast_forward.py` types its gate fixture as `dict[str, Any]`, which 2.5.0 no longer infers from the table of cases.
+
 ## 3.6.0 (2026-12-23)
 
 Order of the owner of 2026-12-23: every dependency of the organization at its latest stable release. MINOR, by [`docs/quality.md`, "Versions"](../docs/quality.md#versions): a tools bump that finds nothing new. The impact preview (`tools/ecosystem.py preview --all`) counts in the `main` of boards, brand, cla, agents, meter, qa and videos what 3.5.1 counts (0 problems each); ruff 0.17.8 reports in each what 0.17.6 reports, and OSV-Scanner 2.8.1 finds in each what 2.7.1 finds. More than a week has passed since 3.5.1, so it moves `v3` under the rule of ["How often `v3` moves"](../docs/quality.md#how-often-v3-moves).

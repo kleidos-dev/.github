@@ -1136,7 +1136,7 @@ class CheckStateTest(unittest.TestCase):
     def test_the_states(self) -> None:
         ci = self.run_of()
         bot = self.run_of("App", "")
-        gate = dict(GATE)
+        gate: dict[str, Any] = dict(GATE)
         none = f"no {fast_forward.GATE} of GitHub Actions succeeded on it"
         for workflows, checks, state in (
             ([ci], [gate], "green"),
