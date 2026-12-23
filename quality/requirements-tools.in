@@ -7,10 +7,10 @@
 # and installed with pip install --require-hashes. Dependabot (pip, in
 # kleidos-dev/.github only) proposes the bumps; a release carries them out.
 mypy==2.4.1
-ruff==0.17.6
+ruff==0.17.7
 zizmor==1.33.1
 # reuse needs an encoding detector; charset-normalizer is the pure-Python one.
 reuse[charset-normalizer]==6.3.0
 pre-commit==4.7.0
 # check_quality.py reads workflows, dependabot.yml and .clang-tidy.
-pyyaml==6.0.4
+pyyaml==6.0.5
