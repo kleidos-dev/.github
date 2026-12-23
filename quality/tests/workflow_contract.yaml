@@ -638,7 +638,7 @@ reusable-eslint.yml:
         with:
           persist-credentials: false
       - why: one Node.js everywhere, not the runner's
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: ${{ inputs.node-version }}
           cache: npm
@@ -1269,7 +1269,7 @@ reusable-sonarcloud.yml:
       - why: the scan's failure fails the job
         name: SonarCloud Scan
         if: steps.oidc.outputs.run == 'true'
-        uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16
+        uses: SonarSource/sonarqube-scan-action@df8fcbf68e4d0aa897a60b23717c13dec6bfe079
         env:
           SONAR_HOST_URL: https://sonarcloud.io
       - why: an analysis the server refuses fails the job, and so does no answer

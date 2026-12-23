@@ -12,6 +12,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import tarfile
 import tempfile
 import time
@@ -562,6 +563,54 @@ class HistoryScopeTest(unittest.TestCase):
                 self.assertEqual({line.split(":")[0] for line in wrong}, failed)
                 self.assertEqual(status, 1, said)
                 self.assertIn("plant-history: FAILED", said)
+
+    def test_the_git_variables_left_out_are_the_ones_git_lists(self) -> None:
+        listed = subprocess.run(
+            ["git", "rev-parse", "--local-env-vars"],
+            capture_output=True,
+            text=True,
+            check=True,
+            env=cq.outside_env(),
+        ).stdout.split()
+        self.assertEqual(set(cq.GIT_LOCAL_ENV), set(listed))
+
+    def test_the_tests_leave_a_hooks_repository_alone(self) -> None:
+        """Every kit test imports the fixtures, which drop what a hook exported."""
+        hooked = dict.fromkeys(("GIT_DIR", "GIT_INDEX_FILE", "GIT_WORK_TREE"), "/nowhere")
+        left = subprocess.run(
+            [
+                sys.executable,
+                "-c",
+                "import os, kit_fixtures;"
+                "print(sorted(set(kit_fixtures.check_quality.GIT_LOCAL_ENV) & set(os.environ)))",
+            ],
+            cwd=Path(__file__).resolve().parent,
+            capture_output=True,
+            text=True,
+            check=True,
+            env={**os.environ, **hooked},
+        )
+        self.assertEqual(left.stdout.strip(), "[]")
+
+    def test_a_hooks_repository_is_not_where_the_plant_is_made(self) -> None:
+        """Run from a commit's hook, git is pointed at that commit's repository."""
+        with tempfile.TemporaryDirectory() as tmp:
+            hooked = fx.init(Path(tmp) / "hooked")
+            fx.write(hooked, "f.txt", "kept\n")
+            fx.commit(hooked)
+            refs = fx.git(hooked, "for-each-ref")
+            config = (hooked / ".git/config").read_text(encoding="utf-8")
+            planted = Path(tmp) / "planted"
+            outer = {"GIT_DIR": str(hooked / ".git"), "GIT_INDEX_FILE": str(hooked / ".git/index")}
+            with mock.patch.dict(os.environ, outer):
+                cq._planted_history(planted, "a planted value")
+            self.assertEqual(fx.git(hooked, "for-each-ref"), refs)
+            self.assertEqual((hooked / ".git/config").read_text(encoding="utf-8"), config)
+            self.assertEqual(fx.git(hooked, "status", "--porcelain"), "")
+            self.assertEqual(
+                fx.git(planted, "for-each-ref", "--format=%(refname:short)", "refs/heads").split(),
+                ["gone", "main", "merged", "side"],
+            )
 
     def test_each_case_is_judged_for_what_it_is(self) -> None:
         """Git builds the planted repository; what gitleaks reports is given."""

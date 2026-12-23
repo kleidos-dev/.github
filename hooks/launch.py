@@ -48,7 +48,7 @@ class Hook(NamedTuple):
 
 HOOKS = {
     # PEP 758 (`except A, B:`), which the kit's formatter writes, needs 3.14.
-    "policy": Hook("quality/policy.py", (3, 14), "yaml", "pyyaml==6.0.4"),
+    "policy": Hook("quality/policy.py", (3, 14), "yaml", "pyyaml==6.0.5"),
     # mypy itself is the one on the PATH: the repository's environment has it.
     "mypy": Hook("quality/mypy_groups.py", (3, 14)),
 }

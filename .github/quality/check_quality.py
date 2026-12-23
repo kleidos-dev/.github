@@ -179,21 +179,21 @@ LATEST_ACTIONS = {
     "actions/cache": "v6.1.0",
     "actions/checkout": "v7.0.1",
     "actions/download-artifact": "v8.0.2",
-    "actions/setup-node": "v7.1.0",
+    "actions/setup-node": "v7.2.0",
     "actions/setup-python": "v7.1.0",
     "actions/upload-artifact": "v7.0.2",
-    "sonarsource/sonarqube-auth-action": "v1.2",
-    "sonarsource/sonarqube-scan-action": "v8.5.1",
+    "sonarsource/sonarqube-auth-action": "v1.2.0",
+    "sonarsource/sonarqube-scan-action": "v9.0.0",
 }
 LATEST_HOOKS = {
-    "https://github.com/crate-ci/typos": "v1.52.2",
+    "https://github.com/crate-ci/typos": "v1.53.0",
     "https://github.com/gitleaks/gitleaks": "v8.30.1",
     "https://github.com/fsfe/reuse-tool": "v6.3.0",
-    "https://github.com/davidanson/markdownlint-cli2": "v0.24.2",
-    "https://github.com/astral-sh/ruff-pre-commit": "v0.17.6",
+    "https://github.com/davidanson/markdownlint-cli2": "v0.25.0",
+    "https://github.com/astral-sh/ruff-pre-commit": "v0.17.8",
     "https://github.com/rhysd/actionlint": "v1.7.12",
     "https://github.com/zizmorcore/zizmor-pre-commit": "v1.33.1",
-    "https://github.com/shellcheck-py/shellcheck-py": "v0.11.0.1",
+    "https://github.com/shellcheck-py/shellcheck-py": "v0.12.0.1",
 }
 # The newest stable tag of each container image a workflow runs in, and the
 # digest that tag names on its registry (Docker Hub), as this kit release
@@ -205,8 +205,8 @@ LATEST_HOOKS = {
 # are findings no waiver clears; an older tag is held like any other pin.
 LATEST_IMAGES = {
     "kicad/kicad": (
-        "10.0.8",
-        "sha256:3f4a01786dfbe803a65f345c3342b765db9add913f5e9448f8356793714ddc34",
+        "10.0.9",
+        "sha256:a76312572fee46b01e877c387935de542c5715d5c538ae7a6b3557663e92cc10",
     ),
 }
 BELOW_LATEST = re.compile(r"#.*\bbelow-latest:\s*\S")
@@ -3448,6 +3448,34 @@ def history_log_opts(event: str) -> str:
     return HISTORY_SCOPES.get(event, TESTED_HISTORY)
 
 
+# What git sets to point a command at a repository (git rev-parse
+# --local-env-vars). A git hook exports GIT_DIR and GIT_INDEX_FILE for the
+# commit in progress, so a command meant for a temporary repository that
+# inherits them acts on the repository being committed to instead.
+GIT_LOCAL_ENV = (
+    "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+    "GIT_CONFIG",
+    "GIT_CONFIG_PARAMETERS",
+    "GIT_CONFIG_COUNT",
+    "GIT_OBJECT_DIRECTORY",
+    "GIT_DIR",
+    "GIT_WORK_TREE",
+    "GIT_IMPLICIT_WORK_TREE",
+    "GIT_GRAFT_FILE",
+    "GIT_INDEX_FILE",
+    "GIT_NO_REPLACE_OBJECTS",
+    "GIT_REPLACE_REF_BASE",
+    "GIT_PREFIX",
+    "GIT_SHALLOW_FILE",
+    "GIT_COMMON_DIR",
+)
+
+
+def outside_env() -> dict[str, str]:
+    """This process's environment without what points git at a repository."""
+    return {k: v for k, v in os.environ.items() if k not in GIT_LOCAL_ENV}
+
+
 def _plant_git(root: Path, *args: str) -> None:
     """A git command in the planted repository, with no setting of the machine's."""
     subprocess.run(
@@ -3467,6 +3495,7 @@ def _plant_git(root: Path, *args: str) -> None:
         ],
         capture_output=True,
         check=True,
+        env=outside_env(),
     )
 
 
@@ -3524,6 +3553,7 @@ def _gitleaks_history(gitleaks: str, root: Path, config: Path, log_opts: str) ->
         ],
         capture_output=True,
         check=True,
+        env=outside_env(),
     )
     found: list[Any] = json.loads(out.read_text(encoding="utf-8") or "[]")
     return found

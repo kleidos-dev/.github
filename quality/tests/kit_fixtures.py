@@ -89,6 +89,13 @@ __all__ = [
     "write",
 ]
 
+# The tests make their own repositories in temporary folders. Run from a git
+# hook (the kit-tests hook of a commit), they would inherit the GIT_DIR and
+# GIT_INDEX_FILE of the commit in progress, and every git a test starts with
+# this environment would init, configure and commit in that repository.
+for _name in check_quality.GIT_LOCAL_ENV:
+    os.environ.pop(_name, None)
+
 FAKE_COMMIT = "0123456789abcdef0123456789abcdef01234567"
 HOLDER = "José M. Requena Plens"
 COPYRIGHT = "SPDX-" + "FileCopyrightText:"

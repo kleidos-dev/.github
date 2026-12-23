@@ -6,11 +6,16 @@
 # platform and Python 3.15 or newer (the command is in its header):
 # and installed with pip install --require-hashes. Dependabot (pip, in
 # kleidos-dev/.github only) proposes the bumps; a release carries them out.
+# below-latest: mypy 2.5.0 (2026-12-16) adds 12 errors in kleidos-dev/boards
+# (_shared/check_schematic_links.py, model_raster.py, board_faces.py), 2 in
+# kleidos-dev/meter (host/tests) and 2 in kleidos-dev/videos, whose main is
+# clean on 2.4.1, so v3 would turn them red (a MAJOR). It moves once they
+# are fixed in those repositories.
 mypy==2.4.1
-ruff==0.17.6
+ruff==0.17.8
 zizmor==1.33.1
 # reuse needs an encoding detector; charset-normalizer is the pure-Python one.
 reuse[charset-normalizer]==6.3.0
 pre-commit==4.7.0
 # check_quality.py reads workflows, dependabot.yml and .clang-tidy.
-pyyaml==6.0.4
+pyyaml==6.0.5

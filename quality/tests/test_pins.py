@@ -260,7 +260,8 @@ class PinsTest(unittest.TestCase):
             f"    rev: {OLD_SHA}  # frozen: v1.40.0\n"
             "    hooks:\n      - id: typos\n",
         )
-        self.assertFound("hook:https://github.com/crate-ci/typos@v1.40.0 is below", "(v1.52.2)")
+        latest = cq.LATEST_HOOKS["https://github.com/crate-ci/typos"]
+        self.assertFound("hook:https://github.com/crate-ci/typos@v1.40.0 is below", f"({latest})")
 
     def test_a_known_hook_pinned_by_a_bare_commit_is_reported(self) -> None:
         self.append(
@@ -521,10 +522,10 @@ class LatestReleasesTest(unittest.TestCase):
         data["https://api.github.com/repos/davidanson/markdownlint-cli2/tags?per_page=100"] = [
             {"name": "next"},
             {"name": "v0.30.0"},
-            {"name": "v0.24.2"},
+            {"name": cq.LATEST_HOOKS[url]},
         ]
         lines = lr.outdated(self.fake(data), binaries=False)
-        self.assertEqual(lines, [f"hook {url}: pinned v0.24.2, latest v0.30.0"])
+        self.assertEqual(lines, [f"hook {url}: pinned {cq.LATEST_HOOKS[url]}, latest v0.30.0"])
 
 
 SUB_REQS = "# The drawing stack.\n-r more.txt\nplaywright==1.65.1\n"
