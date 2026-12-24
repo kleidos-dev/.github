@@ -321,6 +321,10 @@ class RefreshTest(unittest.TestCase):
         for more, needle in (
             ({"mode": "frozen", "reason": "x"}, "is frozen: it is made again"),
             ({"upstream": {"repo": "o/r", "path": ".", "commit": None}}, "a generator's output"),
+            (
+                {"upstream": {"repo": "o/r", "path": "make.py --out <dir>", "commit": "0" * 40}},
+                "is a build's output: it is made again",
+            ),
             ({"mode": "x"}, "mode must be"),
             ({"schema": "x"}, "is not a record of schema"),
             (

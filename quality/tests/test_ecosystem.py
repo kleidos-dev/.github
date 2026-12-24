@@ -296,6 +296,73 @@ class CopyTest(ReportCase):
         self.copies()
         self.assertEqual(self.rows(), [])
 
+    def build(self, taken: str = "2026-11-20", **compared: Any) -> list[tuple[str, str]]:
+        """A copy a build wrote at SHA, as meter.mjs of the firmware writes it, and main."""
+        digest = self.reader.put(CLA, "art/page.html", "<p/>")
+        upstream = {"repo": BOARDS, "path": "scripts/build.py --out <dir>", "commit": SHA}
+        data = {"schema": "kleidos.vendored-copy/1", "upstream": upstream}
+        self.record(CLA, "art/SOURCE.json", {**data, "files": {"page.html": digest}})
+        if compared:
+            self.reader.answers[f"repos/{BOARDS}/compare/{SHA}...main"] = compared
+        when = {"commit": {"committer": {"date": f"{taken}T00:00:00Z"}}}
+        self.reader.answers[f"repos/{CLA}/commits?path=art/SOURCE.json&per_page=1"] = [when]
+        return [(r.state, r.text) for r in self.copies().rows]
+
+    def test_a_build_at_mains_head_is_green_and_its_files_are_never_looked_up(self) -> None:
+        found = self.build(status="identical", ahead_by=0, files=[])
+        label = f"{CLA} <- {BOARDS} art/SOURCE.json"
+        self.assertEqual(found, [("green", f"{label}: 1 built at {SHA[:12]}, main's head")])
+        self.assertFalse([a for a in self.reader.asked if a.startswith(f"read {BOARDS}")])
+
+    def test_a_build_whose_tree_main_still_has_is_green(self) -> None:
+        found = self.build(status="ahead", ahead_by=2, files=[])
+        self.assertEqual([s for s, _t in found], ["green"], found)
+        self.assertIn("main's tree, 2 commits on", found[0][1])
+
+    def test_a_build_main_has_moved_past_is_amber_then_late(self) -> None:
+        changed = [{"filename": "src/a.c"}]
+        for taken, state in (("2026-10-25", "amber"), ("2026-10-24", "late")):
+            with self.subTest(taken=taken):
+                found = self.build(taken, status="ahead", ahead_by=3, files=changed)
+                self.assertEqual([s for s, _t in found], [state], found)
+                self.assertIn(f"1 built at {SHA[:12]}, taken", found[0][1])
+                self.assertIn("main is 3 commits on", found[0][1])
+        self.reader.answers[f"repos/{BOARDS}/compare/{SHA}...main"].pop("files")
+        self.assertEqual([r.state for r in self.copies().rows], ["late"])
+
+    def test_a_build_off_main_is_judged_by_its_age(self) -> None:
+        found = self.build(status="diverged", ahead_by=1, behind_by=1)
+        self.assertEqual([s for s, _t in found], ["amber"], found)
+        self.assertIn("a commit that is not on main", found[0][1])
+
+    def test_a_build_whose_commit_is_gone_is_red_and_an_unread_one_is_not(self) -> None:
+        found = self.build()
+        self.assertEqual([s for s, _t in found], ["red"], found)
+        self.assertIn(f"no longer has commit {SHA}", found[0][1])
+
+        def unread(path: str, pages: bool = False) -> None:
+            self.reader.unread.append(path)
+
+        with mock.patch.object(self.reader, "api", side_effect=unread):
+            self.assertEqual(self.build(), [])
+
+    def test_a_build_edited_in_place_is_red(self) -> None:
+        self.build(status="identical")
+        self.reader.put(CLA, "art/page.html", "<p>mine</p>")
+        found = [(r.state, r.text) for r in self.copies().rows]
+        self.assertEqual([s for s, _t in found], ["red", "green"], found)
+
+    def test_only_a_pinned_path_that_names_its_folder_is_a_build(self) -> None:
+        for upstream, build in (
+            ({"path": "scripts/build.py --out <dir>", "commit": SHA}, True),
+            ({"path": "scripts/build.py --out <dir>", "commit": None}, False),
+            ({"path": "svg/<dir>", "commit": SHA}, False),
+            ({"path": "svg", "commit": SHA}, False),
+            ({"commit": SHA}, False),
+        ):
+            with self.subTest(upstream=upstream):
+                self.assertEqual(eco.is_build(upstream), build)
+
     def test_files_that_are_no_record(self) -> None:
         for rel, body in (
             ("a/SOURCE.json", "[]"),

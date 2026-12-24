@@ -25,6 +25,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+import ecosystem
 import kit_switch
 
 KIT = Path(__file__).resolve().parents[1]
@@ -215,8 +216,14 @@ def refresh(record: Path, named: Path | None, today: dt.date | None = None) -> l
         top = Path(git_out(record.parent, "rev-parse", "--show-toplevel"))
         commit = git_out(KIT, "rev-parse", "HEAD")
         return kit_switch.write_configs(top, cq.DirKit(KIT), commit, today) or ["nothing changed"]
-    if data["mode"] == "frozen" or upstream.get("commit") is None:
-        what = "frozen" if data["mode"] == "frozen" else "a generator's output"
+    what = ""
+    if data["mode"] == "frozen":
+        what = "frozen"
+    elif upstream.get("commit") is None:
+        what = "a generator's output"
+    elif ecosystem.is_build(upstream):
+        what = "a build's output"
+    if what:
         raise RefreshError(f"{record} is {what}: it is made again, not refreshed")
     source = source_checkout(named, record, upstream["repo"])
     root = Path(git_out(record.parent, "rev-parse", "--show-toplevel")).resolve()

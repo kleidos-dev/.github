@@ -72,6 +72,8 @@ TITLES = {
     "note": "Notes",
     "green": "Green",
 }
+# The word of a record's path that stands for the folder a build writes the copy into.
+BUILD_OUT = "<dir>"
 RECORD_NAMES = ("SOURCE.json", "KIT.json", "boards.json", "mirror.json", "meter-registry.lock.json")
 KIT_CALL = re.compile(
     r"^\s*(?:-\s+)?uses:\s*['\"]?kleidos-dev/\.github/\.github/workflows/[\w.-]+@(?P<ref>[^\s'\"#]+)",
@@ -345,6 +347,8 @@ class Copy:
     # copied path in the consumer ("" when no bytes are copied) -> (source path, digest);
     # a source path of "" means the source is a generator's output.
     files: tuple[tuple[str, str, str], ...]
+    # The commit a build wrote the copy at, which is what is compared; "" for a copy of files.
+    built_at: str = ""
 
 
 def slug_of(url: str) -> str:
@@ -352,12 +356,25 @@ def slug_of(url: str) -> str:
     return "/".join(url.removesuffix(".git").rstrip("/").split("/")[-2:])
 
 
+def is_build(upstream: dict[str, Any]) -> bool:
+    """Whether a record's source is a build run at its commit, not files of its tree.
+
+    Such a record's path is the build's command line, with BUILD_OUT where the
+    build is told the folder to write (meter's `site/api/scripts/meter.mjs` in
+    the firmware writes `scripts/build_reference.py --out <dir>`); its files
+    are that folder's, so no path of the source names them.
+    """
+    words = str(upstream.get("path", "")).split()
+    return upstream.get("commit") is not None and BUILD_OUT in words
+
+
 def vendored(consumer: str, rel: str, data: dict[str, Any], kit: str) -> Copy:
     """A record of schema kleidos.vendored-copy/1."""
     upstream = data["upstream"]
     base = "" if data.get("root") == "." else posixpath.dirname(rel)
     sources = data.get("sources") or {}
-    generated = upstream.get("commit") is None
+    built = is_build(upstream)
+    generated = built or upstream.get("commit") is None
     files = []
     for name, digest in data["files"].items():
         path = "" if generated else posixpath.normpath(posixpath.join(upstream["path"], name))
@@ -374,6 +391,7 @@ def vendored(consumer: str, rel: str, data: dict[str, Any], kit: str) -> Copy:
         data.get("max_age_days"),
         str(data.get("taken", "")),
         tuple(files),
+        str(upstream["commit"]) if built else "",
     )
 
 
@@ -454,11 +472,15 @@ def judge_copy(report: Report, copy: Copy) -> None:
     if edited:
         report.add("red", "copy", f"{label}: edited in place, or gone: {named(edited)}")
     readable = {r.slug for r in report.repositories}
-    if copy.source not in readable or any(not source for _t, source, _d in copy.files):
+    generated = not copy.built_at and any(not source for _t, source, _d in copy.files)
+    if copy.source not in readable or generated:
         if report.everything:
             report.add(
                 "note", "copy", f"{label}: {len(copy.files)} held, its source not comparable"
             )
+        return
+    if copy.built_at:
+        judge_build(report, copy, label)
         return
     report.reader.prefetch(copy.source, (source for _t, source, _d in copy.files))
     now = {source: read(copy.source, source) for _t, source, _d in copy.files}
@@ -470,9 +492,14 @@ def judge_copy(report: Report, copy: Copy) -> None:
         if not gone:
             report.add("green", "copy", f"{label}: {len(copy.files)} equal")
         return
+    behind(report, copy, f"{label}: {len(differ)} of {len(copy.files)} differ", named(differ))
+
+
+def behind(report: Report, copy: Copy, text: str, what: str) -> None:
+    """The line of a copy its source has moved past: amber, late past its limit, or frozen."""
     stamp = taken_date(report, copy)
     age = report.age(stamp) if stamp else 0
-    text = f"{label}: {len(differ)} of {len(copy.files)} differ, taken {age} d ago: {named(differ)}"
+    text = f"{text}, taken {age} d ago: {what}"
     limit = copy.limit or report.declared.limit(copy.source)
     if copy.mode == "frozen":
         report.add("frozen", "copy", text)
@@ -480,6 +507,33 @@ def judge_copy(report: Report, copy: Copy) -> None:
         report.add("amber", "copy", text)
     else:
         report.add("late", "copy", f"{text} [limit {limit} d]")
+
+
+def judge_build(report: Report, copy: Copy, label: str) -> None:
+    """A build's output, by its commit: green while main's tree is that commit's.
+
+    The record names the commit and not what the build reads, so the whole tree
+    stands for the build's inputs: equal when main is the commit, or a commit on
+    it that changed no file. Its files are never looked up in the source.
+    """
+    commit = copy.built_at
+    built = f"{len(copy.files)} built at {commit[:12]}"
+    unread = len(report.reader.unread)
+    compared = report.reader.api(f"repos/{copy.source}/compare/{commit}...main")
+    if not isinstance(compared, dict):
+        # An answer that did not come is a note of its own; one that says no is red.
+        if len(report.reader.unread) == unread:
+            report.add("red", "copy", f"{label}: the source no longer has commit {commit}")
+        return
+    status, moved = compared.get("status"), int(compared.get("ahead_by") or 0)
+    if status == "identical":
+        report.add("green", "copy", f"{label}: {built}, main's head")
+    elif status == "ahead" and compared.get("files") == []:
+        report.add("green", "copy", f"{label}: {built}, main's tree, {moved} commits on")
+    elif status == "ahead":
+        behind(report, copy, f"{label}: {built}", f"main is {moved} commits on")
+    else:
+        behind(report, copy, f"{label}: {built}", "a commit that is not on main")
 
 
 def named(paths: Iterable[str]) -> str:

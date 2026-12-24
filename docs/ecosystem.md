@@ -35,16 +35,16 @@ The public half cannot leak what it cannot read, and does not name it either: it
 
 | State | When | The run |
 | --- | --- | --- |
-| Red | A copy edited in place, or whose source is gone; a bot's pull request with a failing check; `v<major>` not on `main`, or a tag named like a branch; a dead banner or link. Local only: a setting that is not what the list declares, an undeclared repository, an App that can write what it should not, a deployed Worker that has not been `main`'s tree for longer than its limit, the public report's schedule off | Fails |
-| Late | A copy that follows its source and has differed for longer than its limit; a bot's pull request that has waited longer than its own | Passes; listed right after red |
+| Red | A copy edited in place, or whose source is gone (a build's output: its commit); a bot's pull request with a failing check; `v<major>` not on `main`, or a tag named like a branch; a dead banner or link. Local only: a setting that is not what the list declares, an undeclared repository, an App that can write what it should not, a deployed Worker that has not been `main`'s tree for longer than its limit, the public report's schedule off | Fails |
+| Late | A copy that follows its source and has differed for longer than its limit (a build's output: main has moved past its commit); a bot's pull request that has waited longer than its own | Passes; listed right after red |
 | Amber | A copy that differs, a base configuration of any age, a repository on an older kit, a hook revision behind, a kit pin with a newer release | Passes |
 | Frozen | A copy that is as old as the thing made from it, with its reason; no limit | Passes |
 | Note | What could not be compared, and why | Passes |
-| Green | Digests equal to the source's `main`, however many commits behind | Passes |
+| Green | Digests equal to the source's `main`, however many commits behind; a build's output whose commit has the tree of `main` | Passes |
 
 ## What it reads
 
-- **Copies.** The edges between repositories are not declared: the report finds them by reading every record of copies in the trees ([`quality.md`, "The base configurations"](quality.md#the-base-configurations), and the older dialects still in use). Digests decide; a copy's age is its `taken` date, else the day its record last changed.
+- **Copies.** The edges between repositories are not declared: the report finds them by reading every record of copies in the trees ([`quality.md`, "The base configurations"](quality.md#the-base-configurations), and the older dialects still in use). Digests decide; a copy's age is its `taken` date, else the day its record last changed. A generator's output (`upstream.commit` null: made in its own repository) cannot be compared and is a note. A build's output is the folder a build of the source wrote at a pinned commit, and its record says so by its `upstream.path`, the build's command line with `<dir>` where the build is told that folder (`scripts/build_reference.py --out <dir>`): no path of the source names its files, so they are never looked up there, and the commit is judged instead. Green when it is the head of the source's `main`, or `main` is further on with the same tree (GitHub's compare lists no file changed); otherwise amber, then late, by the age above. The record names the commit and not what the build reads, so the whole tree stands for the build's inputs: a commit that changed only a file the build never reads still makes it amber. A commit GitHub no longer has is red.
 - **The kit.** Which name each repository calls it by, the `rev` of its hooks against the newest release, whether the names are sound, and the kit's own pins against upstream.
 - **Pull requests.** The open ones of bots.
 - **Links.** Every link and banner of the public READMEs; and in every README it reads (the private ones too in the local run), a link to a repository that moves out (`folds_into`) or a banner served from it, which is red.
@@ -88,7 +88,7 @@ python ../.github/tools/ecosystem.py refresh vendor/boards/SOURCE.json
 python ../.github/tools/ecosystem.py refresh .github/quality/SOURCE.json   # the base configurations, from that checkout
 ```
 
-It copies the bytes, rewrites the digests, the date and the commit it notes, and refuses a frozen copy and a generator's output, which are made again instead, a path under `.git/` or through a symbolic link, and a record or a file under `.github/` or at `.pre-commit-config.yaml`: workflows, actions, Dependabot's settings and the hook list are what GitHub and the hooks run, with the repository's token, and they change by a person's own edit. A path is compared as a file system that folds case and Unicode compatibility forms reads it (APFS opens `.github/workflowſ/` as `.github/workflows/`), and by what the file system resolves it to. The consumer pulls; no script writes into another repository's checkout.
+It copies the bytes, rewrites the digests, the date and the commit it notes, and refuses a frozen copy, a generator's output and a build's output, which are made again instead, a path under `.git/` or through a symbolic link, and a record or a file under `.github/` or at `.pre-commit-config.yaml`: workflows, actions, Dependabot's settings and the hook list are what GitHub and the hooks run, with the repository's token, and they change by a person's own edit. A path is compared as a file system that folds case and Unicode compatibility forms reads it (APFS opens `.github/workflowſ/` as `.github/workflows/`), and by what the file system resolves it to. The consumer pulls; no script writes into another repository's checkout.
 
 ## Landing a pull request
 
