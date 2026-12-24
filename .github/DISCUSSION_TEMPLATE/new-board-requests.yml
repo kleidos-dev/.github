@@ -8,7 +8,7 @@ body:
       value: |
         Thanks for proposing a board. One request per board, please: search [New board requests](https://github.com/orgs/kleidos-dev/discussions/categories/new-board-requests) first, and if it is already there, upvote it and add what you know.
 
-        Kleidos runs today on nine boards, four on the ESP32-S3 and five on the classic ESP32. A board needs Bluetooth, a screen, and a way to enter a PIN or passphrase on the board itself (buttons, a wheel, touch, or a keyboard).
+        Kleidos runs today on ten boards, five on the ESP32-S3 and five on the classic ESP32. A board needs Bluetooth, a screen, and a way to enter a PIN or passphrase on the board itself (buttons, a wheel, touch, or a keyboard).
 
         **What "supported" means.** A board is called *supported* only after the maintainer has run the full bench test on the device itself: its builds flashed onto it and the hardware test suites passing on it ([the full definition](https://github.com/kleidos-dev/.github/blob/main/CONTRIBUTING.md#how-a-new-board-gets-added)). Before that, a board on which someone has run Kleidos, on their own unit, is *community-tested*. A request is neither: it is a proposal, and it carries no date.
   - type: input
@@ -87,7 +87,7 @@ body:
     id: why
     attributes:
       label: Why you want Kleidos on it
-      description: What you would use it for, and what this board offers that the nine it runs on today do not.
+      description: What you would use it for, and what this board offers that the ten it runs on today do not.
     validations:
       required: true
   - type: markdown

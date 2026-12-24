@@ -118,7 +118,7 @@ reviews:
         several lines. Everything here is public: flag any postal address,
         donation amount, receipt, personal e-mail other than
         mail@kleidos.dev, local path or host name. Claims about the firmware
-        must match kleidos.dev (unreleased, private source, nine boards).
+        must match kleidos.dev (unreleased, private source, ten boards).
     - path: "{SECURITY,CONTRIBUTING,SUPPORT}.md"
       instructions: >-
         The organization-wide default for every kleidos-dev repository that

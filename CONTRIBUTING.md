@@ -12,7 +12,7 @@ Kleidos is a hardware password manager, so the bar for a change is higher than "
 ## Where to ask
 
 - **Questions**: [Q&A](https://github.com/orgs/kleidos-dev/discussions/categories/q-a).
-- **Ideas and feature requests**: [Ideas](https://github.com/orgs/kleidos-dev/discussions/categories/ideas). For anything larger than a bug fix, start there before writing code: Kleidos runs on nine boards with tight flash and power budgets, and a change that is easy on one can be impossible on another.
+- **Ideas and feature requests**: [Ideas](https://github.com/orgs/kleidos-dev/discussions/categories/ideas). For anything larger than a bug fix, start there before writing code: Kleidos runs on ten boards with tight flash and power budgets, and a change that is easy on one can be impossible on another.
 - **Security problems**: never in public. Follow [SECURITY.md](SECURITY.md).
 
 Questions, ideas and pull requests all reach the maintainers; there is no need to mention anyone.
