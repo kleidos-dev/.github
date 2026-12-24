@@ -52,7 +52,9 @@ path = "worker"
 # so nothing is expected of its settings, and the report is red while the
 # README of any other repository still links to it or shows a banner served
 # from it. The entry stays until the repository is gone. `hold`: `land`
-# leaves its pull requests alone.
+# leaves its pull requests alone. `deploy_keys`: the titles of the deploy
+# keys it may have, each read-only, beside a comment of what uses it; any
+# other key, or one that can write, is red.
 [[repository]]
 slug = "kleidos-dev/.github"
 public = true
@@ -98,8 +100,11 @@ public = false
 slug = "kleidos-dev/videos"
 public = false
 
-# The firmware, until its transfer to the organization.
+# The firmware, until its transfer to the organization. Its deploy key is
+# read-only: the CI of kleidos-dev/qa checks the firmware out with it, from
+# the secret FIRMWARE_READ_KEY (its check.yml, since 2026-11-22).
 [[repository]]
 slug = "jmrplens/kleidos"
 public = false
 hold = true
+deploy_keys = ["kleidos-dev/qa CI (read-only)"]

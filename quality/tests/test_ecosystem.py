@@ -75,6 +75,7 @@ public = false
 slug = "jmrplens/kleidos"
 public = false
 hold = true
+deploy_keys = ["qa CI"]
 """
 
 
@@ -892,6 +893,7 @@ class SettingTest(ReportCase):
         )
         self.answers[f"repos/{KIT}/rulesets/9"] = self.rules("tag", "~ALL", ["deletion"])
         self.answers[f"repos/{KIT}/immutable-releases"] = {"enabled": True}
+        self.answers[f"repos/{FIRMWARE}/keys"] = [{"title": "qa CI", "read_only": True}]
 
     def rules(self, target: str, include: str, types: list[str], **more: Any) -> dict[str, Any]:
         checks = [{"context": "gate", "integration_id": 1}]
@@ -988,6 +990,25 @@ class SettingTest(ReportCase):
         del self.reader.tree_of[BOARDS][".github/dependabot.yml"]
         self.assertIn(("amber", f"{BOARDS}: Dependabot moves no hook revision"), self.check())
         self.assertFalse(any(t.startswith(BRAND) for _s, t in self.check()))
+
+    def test_deploy_keys_but_the_declared_read_only_ones(self) -> None:
+        keys = f"repos/{FIRMWARE}/keys"
+        self.answers[keys][0]["read_only"] = False
+        self.assertEqual(self.check(), [("red", f"{FIRMWARE}: the deploy key 'qa CI' can write")])
+        del self.answers[keys][0]["read_only"]
+        self.assert_red(f"{FIRMWARE}: the deploy key 'qa CI' can write")
+        self.answers[keys] = [{"title": "other", "read_only": True}]
+        self.assertEqual(
+            self.check(),
+            [
+                ("red", f"{FIRMWARE}: a deploy key, 'other'"),
+                ("note", f"{FIRMWARE}: no deploy key 'qa CI', which is declared"),
+            ],
+        )
+        self.answers[f"repos/{SECRET}/keys"] = [{"title": "qa CI", "read_only": True}]
+        self.assert_red(f"{SECRET}: a deploy key, 'qa CI'")  # declared for another repository
+        firmware = next(r for r in eco.load().repositories if r.slug == FIRMWARE)
+        self.assertEqual(firmware.deploy_keys, ("kleidos-dev/qa CI (read-only)",))
 
     def test_the_apps(self) -> None:
         path = "orgs/kleidos-dev/installations?per_page=100"

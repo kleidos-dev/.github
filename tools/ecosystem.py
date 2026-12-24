@@ -113,6 +113,7 @@ class Repository:
     sonar: str = ""
     folds_into: str = ""
     hold: bool = False
+    deploy_keys: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -145,7 +146,11 @@ class Declared:
 def load(path: Path = DECLARED) -> Declared:
     """The declared list."""
     raw = tomllib.loads(path.read_text(encoding="utf-8"))
-    return Declared(tuple(Repository(**entry) for entry in raw["repository"]), raw)
+    repositories = tuple(
+        Repository(**{**entry, "deploy_keys": tuple(entry.get("deploy_keys", ()))})
+        for entry in raw["repository"]
+    )
+    return Declared(repositories, raw)
 
 
 # --------------------------------------------------------------------------
@@ -742,6 +747,20 @@ def check_repository(report: Report, repo: Repository, served: set[str]) -> None
         report.add("note", "setting", f"{repo.slug}: immutable releases are off")
 
 
+def check_deploy_keys(report: Report, repo: Repository) -> None:
+    """A repository's deploy keys: none but the read-only ones the list declares."""
+    found: set[str] = set()
+    for key in report.reader.items(f"repos/{repo.slug}/keys"):
+        title = key["title"]
+        found.add(title)
+        if title not in repo.deploy_keys:
+            report.add("red", "setting", f"{repo.slug}: a deploy key, {title!r}")
+        elif not key.get("read_only"):
+            report.add("red", "setting", f"{repo.slug}: the deploy key {title!r} can write")
+    for title in sorted(set(repo.deploy_keys) - found):
+        report.add("note", "setting", f"{repo.slug}: no deploy key {title!r}, which is declared")
+
+
 def check_settings(report: Report) -> None:
     """The organization's settings against the declared list (the caller's own session)."""
     declared, read = report.declared, report.reader
@@ -756,8 +775,7 @@ def check_settings(report: Report) -> None:
     for repo in declared.repositories:
         if repo.public and not repo.folds_into:
             check_repository(report, repo, served)
-        for key in read.items(f"repos/{repo.slug}/keys"):
-            report.add("red", "setting", f"{repo.slug}: a deploy key, {key['title']!r}")
+        check_deploy_keys(report, repo)
         text = (read.read(repo.slug, ".github/dependabot.yml") or b"").decode("utf-8", "replace")
         if not repo.folds_into and "package-ecosystem: pre-commit" not in text:
             report.add("amber", "setting", f"{repo.slug}: Dependabot moves no hook revision")
