@@ -86,6 +86,7 @@ public = false
 [[repository]]
 slug = "kleidos-dev/meter"
 public = true
+cla = true
 
 [[repository]]
 slug = "kleidos-dev/flasher"

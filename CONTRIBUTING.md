@@ -55,7 +55,7 @@ You do not need to mention or assign anyone: every pull request asks the maintai
 
 Kleidos is licensed under the GNU General Public License, version 3 or later (`GPL-3.0-or-later`). Each repository states its license in its `LICENSE` file.
 
-A contribution is accepted under the license of the repository it goes to, and under nothing else (inbound = outbound): you keep the copyright of what you wrote. If the project ever asks contributors to sign a contributor agreement, it will be announced here before it applies to anything.
+Before your first pull request lands in a public Kleidos repository, you accept the [Kleidos Contributor Agreement](https://github.com/kleidos-dev/cla#readme) once for your GitHub account, and it then covers your pull requests in every Kleidos repository. It gives José M. Requena Plens, who maintains Kleidos, a non-exclusive license on each contribution, so that he can publish it under the repository's license and also license it under other terms, including paid commercial licenses; you keep the copyright of what you wrote. On your first pull request the bot `kleidos-cla` posts a comment with a button to [cla.kleidos.dev](https://cla.kleidos.dev), where you sign, and its check `📝 CLA` does not pass, and the pull request cannot land, until every author of it has accepted. Its README says what the agreement holds, who signs it (an employer that owns your work, for instance, signs for you) and what the public register keeps.
 
 Every file that can carry a comment starts with two lines, copyright first, then the SPDX identifier of the repository's license for it, in that file's comment syntax: the year is the year the file was first committed, and there is no e-mail address. For example:
 
