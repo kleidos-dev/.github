@@ -354,6 +354,16 @@ class CopyTest(ReportCase):
         self.assertEqual([s for s, _t in found], ["amber"], found)
         self.assertIn("a commit with no history in common with main", found[0][1])
 
+    def test_a_build_whose_commit_lookup_is_unread_is_a_note_not_red(self) -> None:
+        def lookup(path: str, pages: bool = False, quiet: tuple[str, ...] = ()) -> Any:
+            if path == f"repos/{BOARDS}/commits/{SHA}":
+                self.reader.unread.append(path)  # the compare said 404; this one did not answer
+                return None
+            return FakeReader.api(self.reader, path, pages, quiet)
+
+        with mock.patch.object(self.reader, "api", side_effect=lookup):
+            self.assertEqual(self.build(), [])
+
     def test_a_build_edited_in_place_is_red(self) -> None:
         self.build(status="identical")
         self.reader.put(CLA, "art/page.html", "<p>mine</p>")
