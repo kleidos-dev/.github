@@ -388,11 +388,11 @@ A notice is a line of the [ecosystem report](ecosystem.md), not an issue: issues
 
 ### How often `v3` moves
 
-Rule of the owner of 2026-12-24: while the project is in development, a release moves `v3` when it is ready, and the cap of at most once a week holds only from production on. Until then the repositories are few, nobody outside depends on them, and each release re-runs every one's CI.
+Rule of the owner of 2026-12-24: while the project is in development, a release moves `v3` when it is ready, and the cap of at most once a week holds only from production on. The owner says when the project is in production, and the change that records it edits this section; until then the repositories are few, nobody outside depends on them, and each release re-runs every one's CI.
 
 From production on, `v3` moves at most once a week. It runs in every repository at once, so a release is proved by the repositories' own runs, and a week between two of them is what lets a bad one be seen, and told from the one before, before the next hides it; it also keeps the CI no further than a week ahead of the hooks, which Dependabot moves weekly. The one exception then is **a security fix**, which moves it at once, as 3.1.0 and 3.1.1 did.
 
-Before 2026-12-24 the cap was read as already in force, with a second exception for a decision of the owner that had to hold everywhere from a date: 3.0.0 made the branch on 2026-11-24, and 3.1.0, 3.1.1, 3.1.2, 3.2.0 and 3.3.0 moved it five times on that day and the next. Each changelog entry up to 3.7.0 names the rule or the exception it moved under; 3.8.0 is the first release under the rule above.
+Before 2026-12-24 the cap was read as already in force, with a second exception for a decision of the owner that had to hold everywhere from a date: 3.0.0 made the branch on 2026-11-24, and 3.1.0, 3.1.1, 3.1.2, 3.2.0 and 3.3.0 moved it five times on that day and the next. 3.1.0 and 3.1.1 name the security exception; 3.4.0, 3.5.0, 3.5.1 and 3.7.0 the owner's; 3.6.0 moved it after a week; the entries of 3.1.2, 3.2.0 and 3.3.0 name neither, and this section counted 3.2.0 and 3.3.0 under the owner's. 3.8.0 is the first release under the rule above.
 
 Every release says in its changelog when it moved the branch and under which rule. In every case the impact preview over every repository comes first (`tools/ecosystem.py preview --all`), and the CI of every repository is run again right after the move: a repository that is not pushed to would show a red days later, as nobody's.
 
