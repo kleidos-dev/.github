@@ -94,10 +94,7 @@ class IdentityFileTest(unittest.TestCase):
         self.assertEqual((IDENTITY.keys, IDENTITY.key_ids()), ((FINGERPRINT,), frozenset({KEY_ID})))
         self.assertEqual(
             [(e.repository, e.ref) for e in IDENTITY.exempt],
-            [
-                ("kleidos-dev/cla", "refs/heads/signatures"),
-                ("kleidos-dev/meter", "refs/heads/main"),
-            ],
+            [("kleidos-dev/cla", "refs/heads/signatures")],
         )
         self.assertEqual(IDENTITY.since.tzinfo, dt.UTC)
 
@@ -630,12 +627,21 @@ class ScopeTest(unittest.TestCase):
         self.assertEqual(self.scope("push", event).head, A)
 
     def test_an_exempt_ref(self) -> None:
+        cla, ref = "kleidos-dev/cla", "signatures"
+        reason = "refs/heads/signatures is exempt: The CLA bot writes it"
+        repository = {**push_event()["repository"], "default_branch": ref}
+        event = push_event(ref=f"refs/heads/{ref}", repository=repository)
+        self.assertIn(reason, self.scope("push", event, cla).note)
+        event = pull_event(head={"sha": A, "repo": {"full_name": cla}}, base=base(ref))
+        self.assertIn(reason, self.scope("pull_request", event, cla).note)
+        event = pull_event(head={"sha": A, "repo": {"full_name": cla}})
+        self.assertEqual(self.scope("pull_request", event, cla).head, A)
+
+    def test_the_meters_main_is_judged(self) -> None:
+        """Its exemption went on 2026-12-24, once it landed only by signed fast forwards."""
         meter = "kleidos-dev/meter"
-        reason = "refs/heads/main is exempt: Work in flight"
-        self.assertIn(reason, self.scope("push", push_event(), meter).note)
+        self.assertEqual(self.scope("push", push_event(), meter), ci.Scope(A, (B,)))
         event = pull_event(head={"sha": A, "repo": {"full_name": meter}})
-        self.assertIn(reason, self.scope("pull_request", event, meter).note)
-        event = pull_event(head={"sha": A, "repo": {"full_name": meter}}, base=base("v2"))
         self.assertEqual(self.scope("pull_request", event, meter).head, A)
 
     def test_a_fork_and_a_copy_are_not_the_organizations(self) -> None:

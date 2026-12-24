@@ -7,6 +7,13 @@ SPDX-License-Identifier: MIT
 
 One entry per release; each says what can turn a green repository red. The rules, and how a repository takes a release, are in [`docs/quality.md`](../docs/quality.md).
 
+## 3.8.0 (2026-12-24)
+
+Decision of the owner of 2026-12-24: the `main` of `kleidos-dev/meter` is no longer exempt from [the identity of a commit](../docs/quality.md#the-identity-of-a-commit). Its entry went into [`hooks/identity.json`](../hooks/identity.json) on 2026-11-25, while work there still squash-merged; meter now lands only by signed fast forwards, and squash and merge commits are off in its settings. MINOR, by [`docs/quality.md`, "Versions"](../docs/quality.md#versions): a rule every repository already passes. Judged as the check judges it with no exemption, every commit of meter's `main` from `since` to `3f574738dafa` (27, the whole branch, all of them the owner's) has the owner's address as author and committer and a signature GitHub reports valid with the owner's key. What can turn red is a later push to meter's `main`, or a pull request against it, that adds a commit of the owner's GitHub made or signed. It moves `v3` by the rule of ["How often `v3` moves"](../docs/quality.md#how-often-v3-moves), a week after 3.7.0.
+
+- [`hooks/identity.json`](../hooks/identity.json): the meter entry goes; the one exempt ref left is the `signatures` branch of `kleidos-dev/cla`. [`docs/quality.md`, "The identity of a commit"](../docs/quality.md#the-identity-of-a-commit) says so.
+- [`test_commit_identity.py`](tests/test_commit_identity.py): the shipped list holds the CLA entry alone, an exempt ref is tested on the CLA's `signatures` branch, by push and by pull request, and meter's `main` is judged.
+
 ## 3.7.0 (2026-12-23)
 
 mypy 2.5.0, which 3.6.0 held at 2.4.1 until the repositories where it reported errors were fixed: boards#37, meter#24 and videos#21 fix them, each with no ignore. MINOR, by [`docs/quality.md`, "Versions"](../docs/quality.md#versions): a tools bump that finds nothing new. With each repository's own dependencies installed, mypy 2.5.0 reports nothing in boards, brand, cla, agents, meter, qa and videos, as 2.4.1 does; flasher runs no mypy. It moves `v3` on the day of 3.6.0 under the same order of the owner of 2026-12-23 (every dependency at its latest stable release), the second exception of ["How often `v3` moves"](../docs/quality.md#how-often-v3-moves).
