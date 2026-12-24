@@ -208,6 +208,10 @@ def refresh(record: Path, named: Path | None, today: dt.date | None = None) -> l
         raise RefreshError(f"{record} cannot be read: {exc}") from exc
     if not run_form.is_record(data):
         raise RefreshError(f"{record} is not a record of schema {run_form.SCHEMA}")
+    upstream = data.get("upstream")
+    if isinstance(upstream, dict) and ecosystem.is_build(upstream):
+        # Before the fields: a build's record need not say a mode or a date.
+        raise RefreshError(f"{record} is a build's output: it is made again, not refreshed")
     problems = [p for p in run_form.record_problems(data, today) if not p.startswith("taken")]
     if problems:
         raise RefreshError(f"{record}: {problems[0]}")
@@ -216,14 +220,8 @@ def refresh(record: Path, named: Path | None, today: dt.date | None = None) -> l
         top = Path(git_out(record.parent, "rev-parse", "--show-toplevel"))
         commit = git_out(KIT, "rev-parse", "HEAD")
         return kit_switch.write_configs(top, cq.DirKit(KIT), commit, today) or ["nothing changed"]
-    what = ""
-    if data["mode"] == "frozen":
-        what = "frozen"
-    elif upstream.get("commit") is None:
-        what = "a generator's output"
-    elif ecosystem.is_build(upstream):
-        what = "a build's output"
-    if what:
+    if data["mode"] == "frozen" or upstream.get("commit") is None:
+        what = "frozen" if data["mode"] == "frozen" else "a generator's output"
         raise RefreshError(f"{record} is {what}: it is made again, not refreshed")
     source = source_checkout(named, record, upstream["repo"])
     root = Path(git_out(record.parent, "rev-parse", "--show-toplevel")).resolve()

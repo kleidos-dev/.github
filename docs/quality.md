@@ -84,8 +84,8 @@ The third-party hooks are the repository's own text, held to the kit's canonical
 
 | Field | Says |
 | --- | --- |
-| `upstream.repo`, `upstream.path` | Where the files come from |
-| `upstream.commit` | The commit they were taken at: a note, never a gate (the digests are the pin) |
+| `upstream.repo`, `upstream.path` | Where the files come from; for a build's output, the build's command line with `<dir>` where it is told the folder it writes (`scripts/build_reference.py --out <dir>`) |
+| `upstream.commit` | The commit they were taken at: a note, never a gate (the digests are the pin); for a build's output, the commit it was built at, which the report judges against `main` ([`ecosystem.md`, "What it reads"](ecosystem.md#what-it-reads)) |
 | `mode` | `follow`, with an optional `max_age_days`, or `frozen`, with a one-sentence `reason` |
 | `taken` | The date of the copy |
 | `files` | Each file with its SHA-256, named from the record's folder, or from the top with `"root": "."` |

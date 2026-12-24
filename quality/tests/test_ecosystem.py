@@ -96,7 +96,7 @@ class FakeReader(eco.Reader):
         self.tree_of.setdefault(slug, {})[path] = data
         return eco.sha256(data)
 
-    def api(self, path: str, pages: bool = False) -> Any:
+    def api(self, path: str, pages: bool = False, quiet: tuple[str, ...] = eco.ABSENT) -> Any:
         self.asked.append(path)
         return self.answers.get(path)
 
@@ -340,11 +340,19 @@ class CopyTest(ReportCase):
         self.assertEqual([s for s, _t in found], ["red"], found)
         self.assertIn(f"no longer has commit {SHA}", found[0][1])
 
-        def unread(path: str, pages: bool = False) -> None:
+        def unread(path: str, pages: bool = False, quiet: tuple[str, ...] = ()) -> None:
+            self.assertEqual(quiet, ("HTTP 404",))  # a plan's refusal is listed, not red
             self.reader.unread.append(path)
 
         with mock.patch.object(self.reader, "api", side_effect=unread):
             self.assertEqual(self.build(), [])
+
+    def test_a_build_with_no_history_in_common_with_main_is_judged_by_its_age(self) -> None:
+        # GitHub's compare answers 404 for two commits with no common ancestor.
+        self.reader.answers[f"repos/{BOARDS}/commits/{SHA}"] = {"sha": SHA}
+        found = self.build()
+        self.assertEqual([s for s, _t in found], ["amber"], found)
+        self.assertIn("a commit with no history in common with main", found[0][1])
 
     def test_a_build_edited_in_place_is_red(self) -> None:
         self.build(status="identical")
@@ -1334,6 +1342,9 @@ class ReaderTest(unittest.TestCase):
                 self.assertIsNone(self.reader.api("x"))
             self.assertEqual(len(self.reader.unread), unread)
         self.assertEqual(self.reader.unread, ["x: HTTP 500: no"])
+        with self.gh(1, "", "Upgrade to GitHub Pro"):
+            self.assertIsNone(self.reader.api("y", quiet=("HTTP 404",)))
+        self.assertEqual(self.reader.unread[-1], "y: Upgrade to GitHub Pro")
 
     def test_the_lists(self) -> None:
         with self.gh(0, '{"k": [1]}') as run:

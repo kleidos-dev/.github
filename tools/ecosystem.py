@@ -159,6 +159,10 @@ def load(path: Path = DECLARED) -> Declared:
 # Reading: gh, git, the web
 
 
+# What GitHub answers for a thing that is not there, or that the plan does not show.
+ABSENT = ("HTTP 404", "Upgrade to")
+
+
 class Reader:
     """Everything read from outside: GitHub's API, the repositories' files, web pages."""
 
@@ -167,8 +171,11 @@ class Reader:
         self.unread: list[str] = []
         self._files: dict[str, dict[str, str]] = {}
 
-    def api(self, path: str, pages: bool = False) -> Any:
-        """A GET of GitHub's API; None when it is absent or not readable (which is listed)."""
+    def api(self, path: str, pages: bool = False, quiet: tuple[str, ...] = ABSENT) -> Any:
+        """A GET of GitHub's API; None when it is absent or not readable (which is listed).
+
+        An error that holds one of `quiet` means absent and is not listed.
+        """
         cmd = ["gh", "api", "--method", "GET", path]
         done = subprocess.run(
             cmd + (["--paginate", "--slurp"] if pages else []),
@@ -177,7 +184,7 @@ class Reader:
             check=False,
         )
         if done.returncode != 0:
-            if not any(known in done.stderr for known in ("HTTP 404", "Upgrade to")):
+            if not any(known in done.stderr for known in quiet):
                 self.unread.append(f"{path}: {done.stderr.strip()[:120]}")
             return None
         data = json.loads(done.stdout) if done.stdout.strip() else None
@@ -519,11 +526,21 @@ def judge_build(report: Report, copy: Copy, label: str) -> None:
     commit = copy.built_at
     built = f"{len(copy.files)} built at {commit[:12]}"
     unread = len(report.reader.unread)
-    compared = report.reader.api(f"repos/{copy.source}/compare/{commit}...main")
+    # Only a 404 says no; a plan's refusal is listed, a note.
+    gone = ("HTTP 404",)
+    compared = report.reader.api(f"repos/{copy.source}/compare/{commit}...main", quiet=gone)
     if not isinstance(compared, dict):
-        # An answer that did not come is a note of its own; one that says no is red.
+        # GitHub also answers 404 for a commit that shares no history with main.
         if len(report.reader.unread) == unread:
-            report.add("red", "copy", f"{label}: the source no longer has commit {commit}")
+            if report.reader.api(f"repos/{copy.source}/commits/{commit}", quiet=gone) is not None:
+                behind(
+                    report,
+                    copy,
+                    f"{label}: {built}",
+                    "a commit with no history in common with main",
+                )
+            elif len(report.reader.unread) == unread:
+                report.add("red", "copy", f"{label}: the source no longer has commit {commit}")
         return
     status, moved = compared.get("status"), int(compared.get("ahead_by") or 0)
     if status == "identical":

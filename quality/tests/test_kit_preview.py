@@ -340,6 +340,13 @@ class RefreshTest(unittest.TestCase):
         self.record.write_text("{", encoding="utf-8")
         self.refuse("cannot be read")
 
+    def test_a_build_is_refused_by_name_before_its_fields(self) -> None:
+        # The firmware's record of meter's reference: no mode, no date.
+        build = {"upstream": {"repo": "o/r", "path": "make.py --out <dir>", "commit": "0" * 40}}
+        data = {k: v for k, v in self.data.items() if k not in ("mode", "taken")}
+        self.record.write_text(json.dumps({**data, **build}), encoding="utf-8")
+        self.refuse("is a build's output: it is made again")
+
     def test_nothing_is_written_when_one_file_is_gone(self) -> None:
         files = {**self.data["files"], "a/none.svg": "0" * 64}  # type: ignore[dict-item]  # a table of strings
         self.write(files=files)
