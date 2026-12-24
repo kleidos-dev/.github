@@ -34,11 +34,13 @@ worker = 7
 "✅ Check" = 15368   # GitHub Actions
 "📝 CLA" = 5879825   # kleidos-cla
 
-# The rules every public main has.
+# The rules every public main has. "update" (Restrict updates) is absent on
+# purpose: the owner took it off every ruleset on 2026-12-15, since it only
+# forced a bypass on each push the owner makes, and it is not to come back.
 [rules]
-main = ["deletion", "non_fast_forward", "required_signatures", "update"]
-kit_branch = ["creation", "deletion", "non_fast_forward", "required_signatures", "update"]
-kit_tags = ["creation", "deletion", "update"]
+main = ["deletion", "non_fast_forward", "required_signatures"]
+kit_branch = ["creation", "deletion", "non_fast_forward", "required_signatures"]
+kit_tags = ["creation", "deletion"]
 
 # The Workers that answer /version with the tree they were deployed from.
 [[worker]]

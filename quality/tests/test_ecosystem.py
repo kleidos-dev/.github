@@ -46,7 +46,7 @@ worker = 7
 [required_checks]
 "gate" = 1
 [rules]
-main = ["deletion", "update"]
+main = ["deletion", "non_fast_forward"]
 kit_branch = ["creation"]
 kit_tags = ["deletion"]
 [[worker]]
@@ -880,7 +880,7 @@ class SettingTest(ReportCase):
         for n, slug in enumerate((KIT, BOARDS, CLA)):
             self.answers[f"repos/{slug}/rulesets"] = [{"id": n}, {"id": n + 4}]
             self.answers[f"repos/{slug}/rulesets/{n}"] = self.rules(
-                "branch", "~DEFAULT_BRANCH", ["deletion", "update"]
+                "branch", "~DEFAULT_BRANCH", ["deletion", "non_fast_forward"]
             )
             # The required checks are a ruleset of their own, which nobody may bypass.
             self.answers[f"repos/{slug}/rulesets/{n + 4}"] = self.rules(
@@ -924,15 +924,22 @@ class SettingTest(ReportCase):
             path = f"repos/{slug}/rulesets/{n}"
             whole = self.answers[path]
             self.answers[path] = self.rules("branch", "~DEFAULT_BRANCH", ["deletion"])
-            self.assert_red(f"{slug} main: no rule update")
+            self.assert_red(f"{slug} main: no rule non_fast_forward")
             self.answers[path] = whole
         self.answers[f"repos/{KIT}/rulesets/8"]["enforcement"] = "evaluate"
         self.assert_red(f"{KIT} v[0-9]*: no rule creation")
         self.answers[f"repos/{KIT}/rulesets/9"]["target"] = "branch"
         self.assert_red(f"{KIT} tags: no rule deletion")
         self.answers[f"repos/{BOARDS}/rulesets"] = None
-        self.assert_red(f"{BOARDS} main: no rule deletion, update")
+        self.assert_red(f"{BOARDS} main: no rule deletion, non_fast_forward")
         self.assert_red(f"{BOARDS} main: gate of App 1 is not required")
+
+    def test_the_published_list_never_asks_for_restrict_updates(self) -> None:
+        # The owner took "update" off every ruleset on 2026-12-15: it only
+        # forced a bypass on each of the owner's pushes.
+        rules = eco.load().raw["rules"]
+        for name in ("main", "kit_branch", "kit_tags"):
+            self.assertNotIn("update", rules[name], name)
 
     def test_who_may_bypass(self) -> None:
         self.answers[f"repos/{BOARDS}/rulesets/1"]["bypass_actors"].append(
