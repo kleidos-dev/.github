@@ -749,8 +749,14 @@ def check_repository(report: Report, repo: Repository, served: set[str]) -> None
 
 def check_deploy_keys(report: Report, repo: Repository) -> None:
     """A repository's deploy keys: none but the read-only ones the list declares."""
+    listed = report.reader.api(f"repos/{repo.slug}/keys", pages=True)
+    if not isinstance(listed, list):
+        # Unread (GitHub answers 404 without admin) is not empty: nothing to compare.
+        if repo.deploy_keys:
+            report.add("note", "setting", f"{repo.slug}: its deploy keys cannot be read")
+        return
     found: set[str] = set()
-    for key in report.reader.items(f"repos/{repo.slug}/keys"):
+    for key in listed:
         title = key["title"]
         found.add(title)
         if title not in repo.deploy_keys:

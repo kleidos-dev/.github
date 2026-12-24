@@ -1010,6 +1010,14 @@ class SettingTest(ReportCase):
         firmware = next(r for r in eco.load().repositories if r.slug == FIRMWARE)
         self.assertEqual(firmware.deploy_keys, ("kleidos-dev/qa CI (read-only)",))
 
+    def test_an_unread_key_list_is_not_an_empty_one(self) -> None:
+        self.answers[f"repos/{FIRMWARE}/keys"] = None  # a 404: the session lacks admin
+        self.assertEqual(self.check(), [("note", f"{FIRMWARE}: its deploy keys cannot be read")])
+        self.answers[f"repos/{FIRMWARE}/keys"] = []
+        self.assertEqual(
+            self.check(), [("note", f"{FIRMWARE}: no deploy key 'qa CI', which is declared")]
+        )
+
     def test_the_apps(self) -> None:
         path = "orgs/kleidos-dev/installations?per_page=100"
         self.answers[path] = {
